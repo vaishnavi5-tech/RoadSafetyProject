@@ -1,0 +1,837 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>DriveLegal – AI Traffic Law Assistant</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet"/>
+<style>
+  :root {
+    --bg: #0a0c0f;
+    --surface: #111318;
+    --surface2: #1a1d24;
+    --border: #23272f;
+    --accent: #f4c430;
+    --accent2: #ff6b35;
+    --green: #22c55e;
+    --red: #ef4444;
+    --text: #e8eaf0;
+    --muted: #6b7280;
+    --chat-user: #1e2a3a;
+    --chat-bot: #13191f;
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; font-family: 'DM Sans', sans-serif; background: var(--bg); color: var(--text); }
+
+  /* ── Layout ── */
+  .app { display: grid; grid-template-columns: 260px 1fr 300px; height: 100vh; overflow: hidden; }
+
+  /* ── Sidebar ── */
+  .sidebar {
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    display: flex; flex-direction: column;
+    padding: 0;
+    overflow: hidden;
+  }
+  .logo {
+    padding: 22px 20px 18px;
+    border-bottom: 1px solid var(--border);
+  }
+  .logo-mark {
+    font-family: 'Syne', sans-serif;
+    font-size: 20px; font-weight: 800;
+    letter-spacing: -0.5px;
+    color: var(--accent);
+  }
+  .logo-mark span { color: var(--text); }
+  .logo-sub { font-size: 10px; color: var(--muted); letter-spacing: 1.5px; text-transform: uppercase; margin-top: 2px; }
+
+  .location-block {
+    padding: 16px;
+    border-bottom: 1px solid var(--border);
+  }
+  .location-label { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px; }
+  .state-select {
+    width: 100%; background: var(--surface2); border: 1px solid var(--border);
+    color: var(--text); padding: 9px 12px; border-radius: 8px;
+    font-family: 'DM Sans', sans-serif; font-size: 13px; cursor: pointer;
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%236b7280' stroke-width='2'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 10px center;
+  }
+  .state-select:focus { outline: none; border-color: var(--accent); }
+
+  .nav-section { padding: 16px 16px 6px; font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; }
+  .nav-item {
+    display: flex; align-items: center; gap: 10px;
+    padding: 10px 16px; margin: 1px 8px;
+    border-radius: 8px; cursor: pointer;
+    font-size: 13px; color: var(--muted);
+    transition: all 0.15s;
+  }
+  .nav-item:hover { background: var(--surface2); color: var(--text); }
+  .nav-item.active { background: rgba(244,196,48,0.1); color: var(--accent); }
+  .nav-icon { font-size: 16px; width: 20px; text-align: center; }
+
+  .quick-asks { padding: 16px; flex: 1; overflow-y: auto; }
+  .quick-asks-title { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 10px; }
+  .quick-chip {
+    display: block; width: 100%;
+    background: var(--surface2); border: 1px solid var(--border);
+    color: var(--muted); text-align: left;
+    padding: 8px 12px; border-radius: 8px; margin-bottom: 6px;
+    font-family: 'DM Sans', sans-serif; font-size: 12px;
+    cursor: pointer; transition: all 0.15s;
+  }
+  .quick-chip:hover { border-color: var(--accent); color: var(--text); }
+
+  .offline-badge {
+    margin: 12px; padding: 10px 12px;
+    background: rgba(34,197,94,0.08); border: 1px solid rgba(34,197,94,0.2);
+    border-radius: 8px; font-size: 11px; color: var(--green);
+    display: flex; align-items: center; gap: 8px;
+  }
+  .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--green); flex-shrink: 0; animation: pulse 2s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+
+  /* ── Main Chat ── */
+  .main {
+    display: flex; flex-direction: column;
+    background: var(--bg);
+    overflow: hidden;
+  }
+  .topbar {
+    padding: 16px 24px;
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .topbar-title { font-family: 'Syne', sans-serif; font-size: 15px; font-weight: 700; }
+  .topbar-state {
+    display: flex; align-items: center; gap: 6px;
+    background: var(--surface2); border: 1px solid var(--border);
+    padding: 5px 12px; border-radius: 20px; font-size: 12px; color: var(--muted);
+  }
+  .topbar-state .pin { color: var(--accent2); }
+
+  .chat-area {
+    flex: 1; overflow-y: auto; padding: 24px;
+    display: flex; flex-direction: column; gap: 16px;
+    scroll-behavior: smooth;
+  }
+  .chat-area::-webkit-scrollbar { width: 4px; }
+  .chat-area::-webkit-scrollbar-track { background: transparent; }
+  .chat-area::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  .msg { display: flex; gap: 12px; max-width: 680px; }
+  .msg.user { flex-direction: row-reverse; align-self: flex-end; }
+  .avatar {
+    width: 32px; height: 32px; border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 14px; flex-shrink: 0;
+  }
+  .avatar.bot { background: rgba(244,196,48,0.15); color: var(--accent); }
+  .avatar.user { background: var(--surface2); }
+  .bubble {
+    padding: 12px 16px; border-radius: 12px;
+    font-size: 13.5px; line-height: 1.6;
+  }
+  .msg.bot .bubble { background: var(--chat-bot); border: 1px solid var(--border); border-top-left-radius: 2px; }
+  .msg.user .bubble { background: var(--chat-user); border-top-right-radius: 2px; }
+
+  .answer-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px; overflow: hidden; margin-top: 4px;
+  }
+  .answer-header {
+    background: rgba(244,196,48,0.08);
+    border-bottom: 1px solid var(--border);
+    padding: 10px 16px;
+    display: flex; align-items: center; gap: 8px;
+    font-size: 12px; font-weight: 500; color: var(--accent);
+  }
+  .answer-body { padding: 16px; }
+  .fine-amount {
+    font-family: 'Syne', sans-serif;
+    font-size: 28px; font-weight: 800; color: var(--accent2);
+    margin: 4px 0;
+  }
+  .fine-meta { font-size: 12px; color: var(--muted); margin-bottom: 12px; }
+  .law-ref {
+    display: inline-block;
+    background: rgba(244,196,48,0.08); border: 1px solid rgba(244,196,48,0.2);
+    color: var(--accent); font-size: 11px; padding: 3px 8px; border-radius: 4px;
+    margin-bottom: 12px;
+  }
+  .rule-text { font-size: 13px; color: var(--text); line-height: 1.6; margin-bottom: 10px; }
+  .tip-box {
+    background: rgba(239,68,68,0.06); border: 1px solid rgba(239,68,68,0.2);
+    border-radius: 8px; padding: 10px 14px;
+    font-size: 12px; color: #fca5a5; display: flex; gap: 8px;
+  }
+  .suggestion-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .sug-chip {
+    background: var(--surface2); border: 1px solid var(--border);
+    color: var(--muted); padding: 5px 11px; border-radius: 20px;
+    font-size: 11px; cursor: pointer; transition: all 0.15s;
+  }
+  .sug-chip:hover { border-color: var(--accent); color: var(--accent); }
+
+  .typing { display: flex; align-items: center; gap: 4px; padding: 6px 0; }
+  .typing span { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); display: inline-block; animation: bounce 1.2s infinite; }
+  .typing span:nth-child(2) { animation-delay: 0.2s; }
+  .typing span:nth-child(3) { animation-delay: 0.4s; }
+  @keyframes bounce { 0%,60%,100%{transform:translateY(0)} 30%{transform:translateY(-5px)} }
+
+  /* ── Input ── */
+  .input-area {
+    padding: 16px 24px 20px;
+    border-top: 1px solid var(--border);
+    background: var(--bg);
+  }
+  .input-row {
+    display: flex; gap: 10px; align-items: flex-end;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px; padding: 8px 8px 8px 16px;
+    transition: border-color 0.2s;
+  }
+  .input-row:focus-within { border-color: var(--accent); }
+  #chatInput {
+    flex: 1; background: transparent; border: none; outline: none;
+    color: var(--text); font-family: 'DM Sans', sans-serif; font-size: 14px;
+    resize: none; max-height: 120px; line-height: 1.5;
+  }
+  #chatInput::placeholder { color: var(--muted); }
+  .send-btn {
+    background: var(--accent); border: none; color: #000;
+    width: 36px; height: 36px; border-radius: 8px;
+    cursor: pointer; font-size: 16px;
+    display: flex; align-items: center; justify-content: center;
+    transition: all 0.15s; flex-shrink: 0;
+  }
+  .send-btn:hover { background: #e6b82a; transform: scale(1.05); }
+  .input-hint { font-size: 11px; color: var(--muted); margin-top: 8px; text-align: center; }
+
+  /* ── Right panel: Challan Calculator ── */
+  .panel {
+    background: var(--surface);
+    border-left: 1px solid var(--border);
+    display: flex; flex-direction: column;
+    overflow: hidden;
+  }
+  .panel-header {
+    padding: 20px 18px 16px;
+    border-bottom: 1px solid var(--border);
+  }
+  .panel-title { font-family: 'Syne', sans-serif; font-weight: 700; font-size: 15px; }
+  .panel-sub { font-size: 11px; color: var(--muted); margin-top: 3px; }
+  .panel-body { padding: 18px; overflow-y: auto; flex: 1; }
+
+  .field { margin-bottom: 14px; }
+  .field label { display: block; font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 6px; }
+  .field select, .field input {
+    width: 100%; background: var(--surface2); border: 1px solid var(--border);
+    color: var(--text); padding: 9px 12px; border-radius: 8px;
+    font-family: 'DM Sans', sans-serif; font-size: 13px;
+    appearance: none; cursor: pointer;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%236b7280' stroke-width='2'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 10px center;
+  }
+  .field select:focus, .field input:focus { outline: none; border-color: var(--accent); }
+  .field input { background-image: none; }
+  .repeat-toggle {
+    display: flex; align-items: center; gap: 8px;
+    font-size: 13px; color: var(--muted); cursor: pointer;
+  }
+  .toggle {
+    width: 36px; height: 20px; background: var(--surface2);
+    border-radius: 10px; position: relative;
+    border: 1px solid var(--border); cursor: pointer; transition: background 0.2s;
+  }
+  .toggle.on { background: var(--accent); border-color: var(--accent); }
+  .toggle::after {
+    content: ''; position: absolute; top: 2px; left: 2px;
+    width: 14px; height: 14px; border-radius: 7px; background: white;
+    transition: transform 0.2s;
+  }
+  .toggle.on::after { transform: translateX(16px); }
+
+  .calc-btn {
+    width: 100%; background: var(--accent); color: #000;
+    border: none; padding: 11px; border-radius: 8px;
+    font-family: 'Syne', sans-serif; font-weight: 700; font-size: 14px;
+    cursor: pointer; margin-top: 6px; transition: all 0.15s;
+  }
+  .calc-btn:hover { background: #e6b82a; }
+
+  .result-card {
+    margin-top: 16px;
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 10px; padding: 16px;
+    display: none;
+  }
+  .result-card.show { display: block; animation: fadeUp 0.3s ease; }
+  @keyframes fadeUp { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:translateY(0)} }
+  .result-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.8px; }
+  .result-fine { font-family: 'Syne', sans-serif; font-size: 32px; font-weight: 800; color: var(--accent2); margin: 4px 0; }
+  .result-breakdown { font-size: 12px; color: var(--muted); line-height: 1.7; margin-top: 8px; border-top: 1px solid var(--border); padding-top: 10px; }
+  .result-breakdown span { color: var(--text); }
+  .result-law { font-size: 11px; color: var(--accent); margin-top: 8px; }
+
+  /* tabs */
+  .tab-row { display: flex; border-bottom: 1px solid var(--border); }
+  .tab {
+    flex: 1; padding: 10px; font-size: 12px; text-align: center;
+    cursor: pointer; color: var(--muted); border-bottom: 2px solid transparent;
+    transition: all 0.15s;
+  }
+  .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+  /* welcome */
+  .welcome {
+    text-align: center; padding: 60px 20px;
+    display: flex; flex-direction: column; align-items: center; gap: 16px;
+  }
+  .welcome-icon { font-size: 48px; }
+  .welcome-title { font-family: 'Syne', sans-serif; font-size: 22px; font-weight: 800; }
+  .welcome-sub { font-size: 13px; color: var(--muted); max-width: 360px; line-height: 1.6; }
+  .welcome-chips { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 8px; }
+  .w-chip {
+    background: var(--surface); border: 1px solid var(--border);
+    padding: 8px 14px; border-radius: 20px; font-size: 12px;
+    cursor: pointer; transition: all 0.15s; color: var(--muted);
+  }
+  .w-chip:hover { border-color: var(--accent); color: var(--accent); }
+
+  /* scrollbar global */
+  ::-webkit-scrollbar { width: 4px; height: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- ── SIDEBAR ── -->
+  <div class="sidebar">
+    <div class="logo">
+      <div class="logo-mark">Drive<span>Legal</span> ⚖️</div>
+      <div class="logo-sub">AI Traffic Law Assistant</div>
+    </div>
+
+    <div class="location-block">
+      <div class="location-label">📍 Your State</div>
+      <select class="state-select" id="stateSelect" onchange="updateState()">
+        <option value="karnataka">Karnataka</option>
+        <option value="maharashtra">Maharashtra</option>
+        <option value="delhi">Delhi (NCT)</option>
+        <option value="tamilnadu">Tamil Nadu</option>
+        <option value="kerala">Kerala</option>
+        <option value="telangana">Telangana</option>
+        <option value="rajasthan">Rajasthan</option>
+        <option value="up">Uttar Pradesh</option>
+        <option value="gujarat">Gujarat</option>
+        <option value="wb">West Bengal</option>
+      </select>
+    </div>
+
+    <div class="nav-section">Menu</div>
+    <div class="nav-item active" onclick="setNav(this,'chat')"><span class="nav-icon">💬</span> AI Chatbot</div>
+    <div class="nav-item" onclick="setNav(this,'calc')"><span class="nav-icon">🧮</span> Challan Calculator</div>
+    <div class="nav-item" onclick="setNav(this,'docs')"><span class="nav-icon">📄</span> Documents Required</div>
+
+    <div class="quick-asks">
+      <div class="quick-asks-title">Quick Asks</div>
+      <button class="quick-chip" onclick="quickAsk('Helmet fine for two-wheeler?')">🪖 Helmet fine?</button>
+      <button class="quick-chip" onclick="quickAsk('Fine for signal jumping?')">🚦 Signal jump fine?</button>
+      <button class="quick-chip" onclick="quickAsk('Drunk driving penalty?')">🍺 Drunk driving?</button>
+      <button class="quick-chip" onclick="quickAsk('Documents required while driving?')">📋 Docs required?</button>
+      <button class="quick-chip" onclick="quickAsk('Over-speeding fine?')">💨 Over-speeding?</button>
+      <button class="quick-chip" onclick="quickAsk('What if I don\'t pay my challan?')">⚠️ Unpaid challan?</button>
+    </div>
+
+    <div class="offline-badge"><span class="dot"></span> Offline Mode Ready</div>
+  </div>
+
+  <!-- ── MAIN CHAT ── -->
+  <div class="main">
+    <div class="topbar">
+      <div class="topbar-title">Traffic Law AI</div>
+      <div class="topbar-state"><span class="pin">📍</span> <span id="stateLabel">Karnataka</span></div>
+    </div>
+
+    <div class="chat-area" id="chatArea">
+      <div class="welcome" id="welcome">
+        <div class="welcome-icon">⚖️</div>
+        <div class="welcome-title">Ask DriveLegal Anything</div>
+        <div class="welcome-sub">Real-time, location-specific traffic rules, fines, and legal guidance across all Indian states.</div>
+        <div class="welcome-chips">
+          <div class="w-chip" onclick="quickAsk('Helmet fine in Karnataka?')">🪖 Helmet fine?</div>
+          <div class="w-chip" onclick="quickAsk('Drunk driving penalty in my state?')">🍺 DUI penalty?</div>
+          <div class="w-chip" onclick="quickAsk('What documents do I need while driving?')">📋 Docs needed?</div>
+          <div class="w-chip" onclick="quickAsk('Over-speeding fine for car?')">🚗 Over-speeding?</div>
+          <div class="w-chip" onclick="quickAsk('What happens if I don\'t pay my challan?')">⚠️ Unpaid challan?</div>
+          <div class="w-chip" onclick="quickAsk('Mobile phone use while driving fine?')">📱 Phone fine?</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="input-area">
+      <div class="input-row">
+        <textarea id="chatInput" rows="1" placeholder="Ask about any traffic rule, fine, or law…" onkeydown="handleKey(event)" oninput="autoResize(this)"></textarea>
+        <button class="send-btn" onclick="sendMessage()">➤</button>
+      </div>
+      <div class="input-hint">Try: "Helmet fine in <span id="stateHint">Karnataka</span>" · "Documents for bike" · "DUI penalty"</div>
+    </div>
+  </div>
+
+  <!-- ── RIGHT PANEL: CALCULATOR ── -->
+  <div class="panel">
+    <div class="panel-header">
+      <div class="panel-title">🧮 Challan Calculator</div>
+      <div class="panel-sub">Estimate your fine instantly</div>
+    </div>
+    <div class="tab-row">
+      <div class="tab active" onclick="switchTab(this,'calc-form')">Calculate</div>
+      <div class="tab" onclick="switchTab(this,'law-ref')">Law Reference</div>
+    </div>
+
+    <div class="panel-body" id="calc-form">
+      <div class="field">
+        <label>Violation Type</label>
+        <select id="violationType" onchange="updateCalc()">
+          <option value="helmet">No Helmet</option>
+          <option value="seatbelt">No Seatbelt</option>
+          <option value="signal">Signal Jumping</option>
+          <option value="speeding">Over-Speeding (0–20 km/h over)</option>
+          <option value="speeding2">Over-Speeding (20+ km/h over)</option>
+          <option value="drunk">Drunk Driving (first time)</option>
+          <option value="drunk2">Drunk Driving (repeat)</option>
+          <option value="phone">Mobile Phone Use</option>
+          <option value="documents">No Documents</option>
+          <option value="wrongway">Wrong-Way Driving</option>
+          <option value="parkingzone">No-Parking Violation</option>
+          <option value="overload">Passenger Overloading</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label>Vehicle Type</label>
+        <select id="vehicleType" onchange="updateCalc()">
+          <option value="twowheeler">Two-Wheeler</option>
+          <option value="car">Car / SUV</option>
+          <option value="autorickshaw">Auto Rickshaw</option>
+          <option value="commercial">Commercial Vehicle</option>
+          <option value="heavyvehicle">Heavy Vehicle (Truck/Bus)</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label>Location (State)</label>
+        <select id="calcState" onchange="updateCalc()">
+          <option value="karnataka">Karnataka</option>
+          <option value="maharashtra">Maharashtra</option>
+          <option value="delhi">Delhi (NCT)</option>
+          <option value="tamilnadu">Tamil Nadu</option>
+          <option value="kerala">Kerala</option>
+          <option value="telangana">Telangana</option>
+          <option value="rajasthan">Rajasthan</option>
+          <option value="up">Uttar Pradesh</option>
+          <option value="gujarat">Gujarat</option>
+          <option value="wb">West Bengal</option>
+        </select>
+      </div>
+
+      <div class="field" style="display:flex;align-items:center;gap:10px;">
+        <label style="margin:0">Repeat Offence</label>
+        <div class="toggle" id="repeatToggle" onclick="toggleRepeat()"></div>
+      </div>
+
+      <button class="calc-btn" onclick="calculateFine()">Calculate Fine ➤</button>
+
+      <div class="result-card" id="resultCard">
+        <div class="result-label">Estimated Fine</div>
+        <div class="result-fine" id="resultFine">₹0</div>
+        <div class="result-breakdown" id="resultBreakdown"></div>
+        <div class="result-law" id="resultLaw"></div>
+      </div>
+    </div>
+
+    <div class="panel-body" id="law-ref" style="display:none;">
+      <div style="font-size:12px;color:var(--muted);margin-bottom:14px;">Key sections of the Motor Vehicles Act, 2019</div>
+      <div id="lawList"></div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ── DATA ──────────────────────────────────────────────────────────────────
+const STATES = {
+  karnataka:'Karnataka', maharashtra:'Maharashtra', delhi:'Delhi (NCT)',
+  tamilnadu:'Tamil Nadu', kerala:'Kerala', telangana:'Telangana',
+  rajasthan:'Rajasthan', up:'Uttar Pradesh', gujarat:'Gujarat', wb:'West Bengal'
+};
+
+// Fine multipliers per state (relative to base fine in MV Act 2019)
+const STATE_MULT = {
+  karnataka:1.0, maharashtra:1.0, delhi:1.2, tamilnadu:1.0,
+  kerala:1.1, telangana:1.0, rajasthan:0.9, up:1.0, gujarat:1.0, wb:0.9
+};
+
+// Base fines (MV Act 2019)
+const FINES = {
+  helmet:     { base:1000, repeat:2000, section:'Section 129 MV Act', desc:'Helmet mandatory for rider + pillion on two-wheelers' },
+  seatbelt:   { base:1000, repeat:2000, section:'Section 138(3)', desc:'Seatbelt mandatory for driver and front-seat passenger' },
+  signal:     { base:1000, repeat:2000, section:'Section 119', desc:'Traffic signal violation — red light jumping' },
+  speeding:   { base:1000, repeat:2000, section:'Section 112', desc:'Exceeding speed limit by up to 20 km/h' },
+  speeding2:  { base:2000, repeat:4000, section:'Section 112', desc:'Exceeding speed limit by more than 20 km/h' },
+  drunk:      { base:10000, repeat:15000, section:'Section 185', desc:'Driving under influence of alcohol (DUI) — first time. License suspension + possible imprisonment up to 6 months.' },
+  drunk2:     { base:15000, repeat:15000, section:'Section 185', desc:'Repeat DUI — ₹15,000 + imprisonment up to 2 years + license suspension' },
+  phone:      { base:1000, repeat:10000, section:'Section 184', desc:'Use of handheld mobile phone while driving' },
+  documents:  { base:500,  repeat:1500,  section:'Section 130', desc:'Failure to produce licence, RC, insurance, or PUC certificate' },
+  wrongway:   { base:1000, repeat:2000, section:'Section 119', desc:'Wrong-way driving — driving against traffic flow' },
+  parkingzone:{ base:500,  repeat:1000,  section:'Section 122', desc:'Parking in a no-parking or prohibited zone' },
+  overload:   { base:1000, repeat:2000, section:'Section 128', desc:'Carrying more passengers than vehicle capacity allows' },
+};
+
+// Vehicle multipliers
+const VEHICLE_MULT = { twowheeler:1, car:1, autorickshaw:1, commercial:2, heavyvehicle:3 };
+
+// Law reference data
+const LAW_REFS = [
+  { section:'Sec. 129', title:'Helmet', desc:'Mandatory for rider & pillion. Fine: ₹1,000 + possible licence suspension.' },
+  { section:'Sec. 185', title:'Drunk Driving', desc:'BAC > 30mg/100ml. Fine up to ₹15,000 + imprisonment up to 2 yrs.' },
+  { section:'Sec. 112', title:'Over-Speeding', desc:'Fine ₹1,000–₹4,000. Repeat offence + licence suspension.' },
+  { section:'Sec. 119', title:'Signal Violation', desc:'Red light jumping / wrong-way. Fine: ₹1,000–₹5,000.' },
+  { section:'Sec. 130', title:'No Documents', desc:'Must carry DL, RC, insurance, PUC. Fine: ₹500–₹1,500.' },
+  { section:'Sec. 184', title:'Dangerous Driving', desc:'Phone use, racing, reckless. Fine: ₹1,000–₹5,000.' },
+  { section:'Sec. 138', title:'Seatbelt', desc:'Mandatory for driver + front passenger. Fine: ₹1,000.' },
+  { section:'Sec. 128', title:'Overloading', desc:'Excess passengers. Fine: ₹1,000 + ₹500/extra passenger.' },
+];
+
+// Chat knowledge base (keyword → response generator)
+const KB = [
+  {
+    keys: ['helmet','हेलमेट'],
+    fn: (state) => {
+      const m = STATE_MULT[state]||1;
+      const fine1 = Math.round(1000*m);
+      const fine2 = Math.round(2000*m);
+      return {
+        title:'Helmet Rule', section:'Section 129, MV Act 2019',
+        text:`Wearing a helmet is mandatory for the rider AND pillion passenger on all two-wheelers. ISI-marked helmets are required.`,
+        fine1, fine2,
+        tip:`In ${STATES[state]||state}, traffic police actively enforce this — especially at signals. Repeat offence can lead to licence suspension.`,
+        suggestions:['Seatbelt fine?','Licence suspension rules?','Documents required for bike?']
+      };
+    }
+  },
+  {
+    keys:['signal','red light','jump'],
+    fn:(state)=>({
+      title:'Signal Jumping', section:'Section 119, MV Act 2019',
+      text:`Jumping a red light or violating traffic signals is a serious offence. Applies to all vehicle types.`,
+      fine1: Math.round(1000*(STATE_MULT[state]||1)),
+      fine2: Math.round(2000*(STATE_MULT[state]||1)),
+      tip:`CCTV cameras are operational at most junctions in ${STATES[state]||state}. E-challans are issued automatically.`,
+      suggestions:['Over-speeding fine?','Wrong-way driving?','DUI penalty?']
+    })
+  },
+  {
+    keys:['drunk','dui','alcohol','liquor','drink'],
+    fn:(state)=>({
+      title:'Drunk Driving (DUI)', section:'Section 185, MV Act 2019',
+      text:`Driving with Blood Alcohol Concentration (BAC) above 30mg/100ml is illegal. First offence: fine + possible 6-month imprisonment. Repeat within 3 years: up to 2 years imprisonment.`,
+      fine1:10000, fine2:15000,
+      tip:`Breathalyser tests are conducted in ${STATES[state]||state} — especially on weekends and nights. Do not drive after drinking.`,
+      suggestions:['Licence suspension?','What is BAC limit?','Documents needed?']
+    })
+  },
+  {
+    keys:['speed','speeding','over-speed','overspeed','fast'],
+    fn:(state)=>({
+      title:'Over-Speeding', section:'Section 112, MV Act 2019',
+      text:`Exceeding the speed limit is a punishable offence. Fine increases with the degree of excess: ₹1,000 for up to 20 km/h over, ₹2,000 for more. Heavy vehicles face 3x the penalty.`,
+      fine1: Math.round(1000*(STATE_MULT[state]||1)),
+      fine2: Math.round(2000*(STATE_MULT[state]||1)),
+      tip:`Speed limits in ${STATES[state]||state}: Urban roads 50 km/h, Highways 80–100 km/h, Expressways up to 120 km/h for cars.`,
+      suggestions:['Signal jumping fine?','Licence suspension?','Fine for trucks?']
+    })
+  },
+  {
+    keys:['document','licence','insurance','rc','puc','paper'],
+    fn:(state)=>({
+      title:'Documents Required While Driving', section:'Section 130, MV Act 2019',
+      text:`Every driver must carry: ① Driving Licence (DL), ② Registration Certificate (RC), ③ Valid Insurance, ④ PUC Certificate (Pollution Under Control). Digital copies via DigiLocker are legally accepted.`,
+      fine1:500, fine2:1500,
+      tip:`DigiLocker is accepted by traffic police in ${STATES[state]||state}. Keep your mParivahan or DigiLocker app updated.`,
+      suggestions:['Driving without DL?','PUC fine?','Insurance fine?']
+    })
+  },
+  {
+    keys:['seatbelt','seat belt'],
+    fn:(state)=>({
+      title:'Seatbelt Rule', section:'Section 138(3), MV Act 2019',
+      text:`Wearing a seatbelt is mandatory for the driver AND front-seat passenger. In some states, rear-seat passengers are also covered under this rule.`,
+      fine1:Math.round(1000*(STATE_MULT[state]||1)),
+      fine2:Math.round(2000*(STATE_MULT[state]||1)),
+      tip:`In ${STATES[state]||state}, rear seatbelt use is increasingly being enforced. Always buckle up.`,
+      suggestions:['Airbag rules?','Child seat rules?','Documents required?']
+    })
+  },
+  {
+    keys:['phone','mobile','call'],
+    fn:(state)=>({
+      title:'Mobile Phone While Driving', section:'Section 184, MV Act 2019',
+      text:`Using a handheld mobile phone while driving is a dangerous driving offence. Hands-free is permitted but discouraged. Repeat offence: 10x the base fine + 3-month licence suspension.`,
+      fine1:1000, fine2:10000,
+      tip:`Traffic cameras in ${STATES[state]||state} are now AI-enabled and can detect phone use automatically.`,
+      suggestions:['What is dangerous driving?','Licence suspension rules?','Signal jumping fine?']
+    })
+  },
+  {
+    keys:['challan','pay','unpaid','not pay','payment'],
+    fn:(state)=>({
+      title:'Unpaid Challan — What Happens?', section:'Sections 206 & 210B, MV Act 2019',
+      text:`If you don't pay your challan: ① Vehicle RC may be suspended. ② Licence renewal can be blocked. ③ Court summons may be issued. ④ Amount can double with court fees. Always pay within the due date via Parivahan portal or state traffic e-challan portal.`,
+      fine1:null, fine2:null,
+      tip:`In ${STATES[state]||state}, unpaid challans now affect your vehicle renewal and even vehicle insurance renewal in some cases.`,
+      suggestions:['How to pay challan online?','What is e-challan?','DL suspension rules?']
+    })
+  },
+  {
+    keys:['wrong way','wrong-way','reverse','one way','oneway'],
+    fn:(state)=>({
+      title:'Wrong-Way / One-Way Violation', section:'Section 119, MV Act 2019',
+      text:`Driving against traffic flow or violating one-way rules is penalised under dangerous/reckless driving provisions.`,
+      fine1:Math.round(1000*(STATE_MULT[state]||1)),
+      fine2:Math.round(2000*(STATE_MULT[state]||1)),
+      tip:`High-density areas in ${STATES[state]||state} like city centres have heavy wrong-way enforcement.`,
+      suggestions:['Signal jumping?','Parking violation?','Licence suspension?']
+    })
+  },
+  {
+    keys:['parking','park','no parking'],
+    fn:(state)=>({
+      title:'No-Parking Violation', section:'Section 122, MV Act 2019',
+      text:`Parking in a no-parking zone, on a footpath, or obstructing traffic is punishable. Vehicle may be towed and an additional towing charge applied.`,
+      fine1:500, fine2:1000,
+      tip:`Towing charges in ${STATES[state]||state} can add ₹500–₹2,000 on top of the parking fine.`,
+      suggestions:['Signal jumping?','Challan payment?','Wrong-way fine?']
+    })
+  }
+];
+
+// ── STATE ─────────────────────────────────────────────────────────────────
+let currentState = 'karnataka';
+let repeatOffence = false;
+let chatHistory = [];
+
+// ── FUNCTIONS ─────────────────────────────────────────────────────────────
+function updateState() {
+  currentState = document.getElementById('stateSelect').value;
+  document.getElementById('calcState').value = currentState;
+  const label = STATES[currentState] || currentState;
+  document.getElementById('stateLabel').textContent = label;
+  document.getElementById('stateHint').textContent = label;
+}
+
+function setNav(el, view) {
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+  el.classList.add('active');
+}
+
+function switchTab(el, id) {
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  el.classList.add('active');
+  ['calc-form','law-ref'].forEach(i=>{
+    document.getElementById(i).style.display = i===id?'block':'none';
+  });
+  if(id==='law-ref') renderLawRef();
+}
+
+function renderLawRef() {
+  const list = document.getElementById('lawList');
+  list.innerHTML = LAW_REFS.map(l=>`
+    <div style="margin-bottom:14px;padding:12px;background:var(--surface2);border:1px solid var(--border);border-radius:8px;">
+      <div style="display:flex;justify-content:space-between;margin-bottom:6px;">
+        <span style="font-family:'Syne',sans-serif;font-weight:700;font-size:13px;">${l.title}</span>
+        <span style="font-size:11px;color:var(--accent);background:rgba(244,196,48,0.08);padding:2px 8px;border-radius:4px;">${l.section}</span>
+      </div>
+      <div style="font-size:12px;color:var(--muted);line-height:1.6;">${l.desc}</div>
+    </div>
+  `).join('');
+}
+
+function toggleRepeat() {
+  repeatOffence = !repeatOffence;
+  const t = document.getElementById('repeatToggle');
+  t.classList.toggle('on', repeatOffence);
+}
+
+function autoResize(el) {
+  el.style.height = 'auto';
+  el.style.height = Math.min(el.scrollHeight, 120) + 'px';
+}
+
+function handleKey(e) {
+  if(e.key==='Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+}
+
+function quickAsk(q) {
+  document.getElementById('chatInput').value = q;
+  sendMessage();
+}
+
+function addMsg(role, content) {
+  const area = document.getElementById('chatArea');
+  const welcome = document.getElementById('welcome');
+  if(welcome) welcome.remove();
+
+  const div = document.createElement('div');
+  div.className = `msg ${role}`;
+  div.innerHTML = `
+    <div class="avatar ${role}">${role==='bot'?'⚖️':'👤'}</div>
+    <div>${content}</div>
+  `;
+  area.appendChild(div);
+  area.scrollTop = area.scrollHeight;
+  return div;
+}
+
+function showTyping() {
+  const area = document.getElementById('chatArea');
+  const d = document.createElement('div');
+  d.className = 'msg bot'; d.id = 'typing-indicator';
+  d.innerHTML = `<div class="avatar bot">⚖️</div><div class="bubble"><div class="typing"><span></span><span></span><span></span></div></div>`;
+  area.appendChild(d); area.scrollTop = area.scrollHeight;
+}
+function removeTyping() {
+  const t = document.getElementById('typing-indicator');
+  if(t) t.remove();
+}
+
+function matchKB(query) {
+  const q = query.toLowerCase();
+  for(const item of KB) {
+    if(item.keys.some(k=>q.includes(k))) return item;
+  }
+  return null;
+}
+
+function buildAnswerHTML(data, state) {
+  const stateName = STATES[state]||state;
+  const fineHTML = data.fine1 ? `
+    <div class="fine-amount">₹${data.fine1.toLocaleString()}</div>
+    <div class="fine-meta">First offence · ${stateName}${data.fine2?` &nbsp;|&nbsp; Repeat: ₹${data.fine2.toLocaleString()}`:''}${data.fine1 !== Math.round(data.fine1*(STATE_MULT[state]||1)) ? '' : ''}</div>
+  ` : `<div style="color:var(--muted);font-size:13px;margin:8px 0;">Fine varies — see details below.</div>`;
+
+  const sugHTML = data.suggestions?.length ? `
+    <div class="suggestion-chips">${data.suggestions.map(s=>`<div class="sug-chip" onclick="quickAsk('${s}')">${s}</div>`).join('')}</div>
+  ` : '';
+
+  return `<div class="bubble">Understood. Here's the info for <strong>${stateName}</strong>:</div>
+  <div class="answer-card">
+    <div class="answer-header">⚖️ ${data.title}</div>
+    <div class="answer-body">
+      <div class="law-ref">${data.section}</div>
+      ${fineHTML}
+      <div class="rule-text">${data.text}</div>
+      <div class="tip-box">⚠️ ${data.tip}</div>
+      ${sugHTML}
+    </div>
+  </div>`;
+}
+
+async function sendMessage() {
+  const input = document.getElementById('chatInput');
+  const query = input.value.trim();
+  if(!query) return;
+
+  input.value = ''; autoResize(input);
+
+  addMsg('user', `<div class="bubble">${query}</div>`);
+  showTyping();
+
+  // Simulate delay for realism
+  await new Promise(r=>setTimeout(r, 700+Math.random()*500));
+  removeTyping();
+
+  const match = matchKB(query);
+  if(match) {
+    const data = match.fn(currentState);
+    addMsg('bot', buildAnswerHTML(data, currentState));
+  } else {
+    // Claude API fallback for unrecognised queries
+    await askClaude(query);
+  }
+}
+
+async function askClaude(query) {
+  const state = STATES[currentState]||currentState;
+  const systemPrompt = `You are DriveLegal, an expert AI assistant for Indian traffic laws. The user is in ${state}. Answer ONLY about Indian traffic rules, fines, MV Act 2019, driving documents, road safety. Keep response concise (3-4 sentences max). Format like: mention the relevant fine amount if applicable, cite the MV Act section, give a clear practical tip. If the question is completely unrelated to traffic/driving, politely redirect. Do not use markdown headers. Speak in simple, clear language.`;
+
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({
+        model:'claude-sonnet-4-20250514',
+        max_tokens:1000,
+        system: systemPrompt,
+        messages:[{role:'user', content: query}]
+      })
+    });
+    const data = await res.json();
+    const text = data.content?.map(c=>c.text||'').join('') || 'I could not find specific info on that. Please try rephrasing your question about traffic rules or fines.';
+    addMsg('bot', `
+      <div class="bubble">${text}</div>
+      <div class="suggestion-chips">
+        <div class="sug-chip" onclick="quickAsk('Helmet fine in ${STATES[currentState]}?')">🪖 Helmet fine?</div>
+        <div class="sug-chip" onclick="quickAsk('Documents required?')">📋 Docs needed?</div>
+      </div>
+    `);
+  } catch(e) {
+    addMsg('bot', `<div class="bubble">I have info on most common traffic violations locally. Try asking about specific fines like "helmet fine", "signal jumping", or "drunk driving penalty".</div>`);
+  }
+}
+
+// ── CHALLAN CALCULATOR ────────────────────────────────────────────────────
+function calculateFine() {
+  const vType = document.getElementById('violationType').value;
+  const vehicle = document.getElementById('vehicleType').value;
+  const state = document.getElementById('calcState').value;
+  const isRepeat = repeatOffence;
+
+  const violation = FINES[vType];
+  const stateMult = STATE_MULT[state]||1;
+  const vehicleMult = VEHICLE_MULT[vehicle]||1;
+
+  const baseFine = isRepeat ? violation.repeat : violation.base;
+  const totalFine = Math.round(baseFine * stateMult * vehicleMult);
+
+  const card = document.getElementById('resultCard');
+  document.getElementById('resultFine').textContent = `₹${totalFine.toLocaleString()}`;
+  document.getElementById('resultBreakdown').innerHTML = `
+    Base fine: <span>₹${baseFine.toLocaleString()}</span><br>
+    State (${STATES[state]}): <span>×${stateMult}</span><br>
+    Vehicle type: <span>×${vehicleMult}</span><br>
+    Offence type: <span>${isRepeat?'Repeat':'First'}</span>
+  `;
+  document.getElementById('resultLaw').textContent = violation.section;
+  card.classList.add('show');
+}
+
+function updateCalc() {
+  const card = document.getElementById('resultCard');
+  card.classList.remove('show');
+}
+
+// Init
+document.getElementById('calcState').value = currentState;
+</script>
+</body>
+</html>
